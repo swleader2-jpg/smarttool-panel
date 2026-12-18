@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<title>Smart Tool – Điều khiển</title>
+<style>
+  :root {
+    --bg: #0f1720; --card: #17222e; --card2: #1e2b38; --fg: #e8eef4; --muted: #9fb0c0;
+    --line: #2c3b4a; --accent: #2f81f7; --accent-fg: #ffffff; --accent-hover: #4b94f8;
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --btn: #243444; --btn-fg: #e8eef4;
+    --btn-hover: #2d4054; --btn-disabled: #1b2632; --btn-disabled-fg: #6f8091;
+    --input: #0f1a24; --overlay: rgba(0, 0, 0, .6);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f3f6f9; --card: #ffffff; --card2: #f6f8fb; --fg: #17212b; --muted: #5b6b7b;
+      --line: #d6dee6; --accent: #0969da; --accent-fg: #ffffff; --accent-hover: #0a5cc0;
+      --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; --btn: #eef2f6; --btn-fg: #17212b;
+      --btn-hover: #e1e8ef; --btn-disabled: #f1f3f5; --btn-disabled-fg: #8c98a4;
+      --input: #ffffff; --overlay: rgba(20, 30, 40, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { flex: 1; margin: 0; font-size: 17px; }
+  header .who { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; max-width: 45vw; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px 12px 40px; }
+  .card { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .badge.on { background: rgba(63, 185, 80, .16); color: var(--ok); }
+  .badge.off { background: rgba(159, 176, 192, .16); color: var(--muted); }
+  .status { background: var(--card2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; white-space: normal; word-break: break-word; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { font: inherit; border-radius: 10px; min-height: 44px; padding: 8px 10px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--btn); color: var(--btn-fg); }
+  button:hover, button:focus-visible { background: var(--btn-hover); color: var(--btn-fg); outline: none; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover, button.primary:focus-visible { background: var(--accent-hover); color: var(--accent-fg); }
+  /* After .primary on purpose: a locked button never looks pressable. */
+  button:disabled, button:disabled:hover, button.primary:disabled, button.primary:disabled:hover {
+    background: var(--btn-disabled); color: var(--btn-disabled-fg); border-color: var(--line);
+    cursor: not-allowed; transform: none; }
+  button.link { background: transparent; border: none; color: var(--muted); min-height: 32px; padding: 4px 6px;
+    text-decoration: underline; }
+  button.link:hover { background: transparent; color: var(--fg); }
+  input[type=email], input[type=password] { width: 100%; font: inherit; padding: 11px 12px; margin: 4px 0 12px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--input); color: var(--fg); }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  label { font-size: 14px; color: var(--fg); }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+  .error { color: var(--bad); font-size: 14px; min-height: 20px; margin: 4px 0; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .history { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .item { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .item:last-child { border-bottom: none; }
+  .item .head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .item .head b { color: var(--fg); }
+  .state-done { color: var(--ok); } .state-failed, .state-expired { color: var(--bad); }
+  .state-pending, .state-running { color: var(--warn); }
+  .item .body { margin-top: 4px; word-break: break-word; }
+  .item .grid { margin-top: 6px; }
+  .item img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); margin-top: 6px; }
+  a { color: var(--accent); }
+  .modal { position: fixed; inset: 0; background: var(--overlay); display: none; align-items: flex-end;
+    justify-content: center; z-index: 20; padding: 12px; }
+  .modal.show { display: flex; }
+  .sheet { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; width: 100%; max-width: 520px; }
+  .sheet .q { margin-bottom: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
+    background: var(--card2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px; display: none; max-width: 90vw; }
+  .toast.show { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📱 Smart Tool</h1>
+  <span id="who" class="who"></span>
+  <button id="logout" class="link hidden" type="button">Đăng xuất</button>
+</header>
+<main>
+  <section id="login" class="card hidden">
+    <h2>Đăng nhập</h2>
+    <p class="hint">Dùng đúng tài khoản đang đăng nhập trong tool. Chỉ thấy các máy của tài khoản này
+      đang tích “Điều khiển từ web” ở tab Upload.</p>
+    <form id="login-form" autocomplete="on">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Mật khẩu</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="check"><input id="remember" type="checkbox" checked>
+        <label for="remember">Ghi nhớ trên điện thoại này</label></div>
+      <div id="login-error" class="error" role="alert"></div>
+      <button class="primary" type="submit" id="login-btn" style="width:100%">Đăng nhập</button>
+    </form>
+  </section>
+  <section id="app" class="hidden">
+    <div id="notice" class="card hidden"></div>
+    <div id="machines"></div>
+  </section>
+</main>
+<div id="modal" class="modal" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div id="modal-q" class="q"></div>
+    <div class="grid">
+      <button id="modal-no" type="button">Hủy</button>
+      <button id="modal-yes" class="primary" type="button">✅ Xác nhận</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script>
+'use strict';
+// Filled by scripts/build_remote_page.py from the tool's PUBLIC Supabase config
+// (project URL + publishable key, the same values the tool ships with). Access is
+// decided by the signed-in account on the server (migration 202612170001).
+const SUPABASE_URL = 'https://kruolhmpsgbsnfdbzjfq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_7_kiJm59z9VqICn__gw-XA_aHhWS1E6';
+const STORE = 'smart_tool_remote_session';
+const POLL_MS = 5000;
+const ACTION_NAMES = {status: 'Làm mới', shot: 'Chụp màn hình', revenue: 'Doanh thu', unappealed: 'Gậy chưa kháng',
+  smart: 'Smart Mode', monitor: 'Monitor', upload: 'Đăng TikTok', scan: 'Quét API'};
+const ARG_NAMES = {on: 'bật', off: 'tắt', refresh: ''};
+const STATE_NAMES = {pending: 'Đang chờ máy nhận', running: 'Máy đang làm', done: 'Xong', failed: 'Lỗi',
+  expired: 'Hết hạn (máy không nhận trong 2 phút)'};
+
+let session = null;           // {access_token, refresh_token, expires_at, email}
+let machines = [];
+let history = {};             // machine_id -> commands
+let pollTimer = null;
+let busy = false;
+
+const $ = (id) => document.getElementById(id);
+
+function toast(text) {
+  const box = $('toast');
+  box.textContent = text;
+  box.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove('show'), 3500);
+}
+
+// ---------------------------------------------------------------- auth + API
+async function authRequest(grant, body) {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grant}`, {
+    method: 'POST', headers: {apikey: SUPABASE_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify(body)});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const text = String(data.error_description || data.msg || data.message || '');
+    let message = text || `Lỗi ${response.status}`;
+    if (grant === 'password' && /invalid/i.test(text)) message = 'Email hoặc mật khẩu không đúng.';
+    if (grant === 'refresh_token') message = 'Phiên đăng nhập đã hết hạn; hãy đăng nhập lại.';
+    const error = new Error(message);
+    error.status = response.status;
+    error.sessionExpired = grant === 'refresh_token' && response.status < 500;
+    throw error;
+  }
+  return data;
+}
+
+function keepSession(data, email, remember) {
+  session = {access_token: data.access_token, refresh_token: data.refresh_token,
+    expires_at: Date.now() + (Number(data.expires_in) || 3600) * 1000, email};
+  if (remember) {
+    localStorage.setItem(STORE, JSON.stringify({refresh_token: session.refresh_token, email}));
+  }
+}
+
+async function refresh() {
+  const data = await authRequest('refresh_token', {refresh_token: session.refresh_token});
+  const remembered = !!localStorage.getItem(STORE);
+  keepSession(data, session.email, remembered);
+}
+
+async function rpc(name, body = {}, retried = false) {
+  if (!session) throw new Error('Chưa đăng nhập.');
+  if (Date.now() > session.expires_at - 60000) await refresh();
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST', body: JSON.stringify(body),
+    headers: {apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json'}});
+  if (response.status === 401 && !retried) {
+    await refresh();
+    return rpc(name, body, true);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const text = String((data && (data.message || data.hint)) || '');
+    const error = new Error(friendly(text, response.status));
+    error.status = response.status;
+    error.code = data && data.code;
+    throw error;
+  }
+  return data;
+}
+
+function friendly(text, status) {
+  if (status === 404 || /PGRST202|Could not find the function/i.test(text)) {
+    return 'Supabase chưa có chức năng điều khiển từ web: chạy migration 202612170001_remote_control.sql.';
+  }
+  if (/LICENSE_REQUIRED/.test(text)) return 'Tài khoản hết hạn hoặc bị khóa.';
+  if (/REMOTE_MACHINE_NOT_FOUND/.test(text)) return 'Máy này không còn thuộc tài khoản của bạn.';
+  if (/REMOTE_QUEUE_FULL/.test(text)) return 'Máy đang có nhiều lệnh chờ; đợi một chút rồi thử lại.';
+  return text || `Lỗi ${status}`;
+}
+
+async function login(event) {
+  event.preventDefault();
+  $('login-error').textContent = '';
+  $('login-btn').disabled = true;
+  try {
+    const email = $('email').value.trim();
+    const data = await authRequest('password', {email, password: $('password').value});
+    $('password').value = '';
+    keepSession(data, email, $('remember').checked);
+    showApp();
+  } catch (err) {
+    $('login-error').textContent = err.message;
+  } finally {
+    $('login-btn').disabled = false;
+  }
+}
+
+async function logout() {
+  if (session) {
+    fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, {method: 'POST',
+      headers: {apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`}}).catch(() => {});
+  }
+  session = null;
+  localStorage.removeItem(STORE);
+  clearInterval(pollTimer);
+  showLogin();
+}
+
+// ---------------------------------------------------------------- rendering
+// The tool writes Telegram-style HTML (<b>, <i>, <code>, entities). It is parsed,
+// never injected: only text and those three tags are rebuilt; tiktok.com links in
+// the text become links.
+function renderRich(target, html) {
+  target.textContent = '';
+  const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html');
+  const walk = (node, into) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        addText(into, child.textContent);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const tag = child.tagName.toLowerCase();
+        if (['script', 'style', 'template', 'iframe', 'object', 'noscript'].includes(tag)) {
+          continue;  // never shown, not even as text
+        }
+        if (['b', 'strong', 'i', 'em', 'code'].includes(tag)) {
+          const element = document.createElement(tag === 'strong' ? 'b' : tag === 'em' ? 'i' : tag);
+          walk(child, element);
+          into.appendChild(element);
+        } else {
+          walk(child, into);
+        }
+      }
+    }
+  };
+  walk(doc.body.firstChild || doc.body, target);
+}
+
+function addText(into, text) {
+  const lines = String(text).split('\n');
+  lines.forEach((line, index) => {
+    if (index) into.appendChild(document.createElement('br'));
+    const parts = line.split(/(https:\/\/(?:www\.|m\.)?tiktok\.com\/[^\s<>"']+)/);
+    parts.forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) {
+        const link = document.createElement('a');
+        link.href = part;
+        link.textContent = part;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        into.appendChild(link);
+      } else {
+        into.appendChild(document.createTextNode(part));
+      }
+    });
+  });
+}
+
+function ago(seconds) {
+  const s = Math.max(0, Number(seconds) || 0);
+  if (s < 60) return `${s} giây trước`;
+  if (s < 3600) return `${Math.floor(s / 60)} phút trước`;
+  if (s < 86400) return `${Math.floor(s / 3600)} giờ trước`;
+  return `${Math.floor(s / 86400)} ngày trước`;
+}
+
+function timeOf(iso) {
+  const date = new Date(iso);
+  return isNaN(date) ? '' : date.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+
+function commandName(command) {
+  const args = (command.args || []).map((arg) => ARG_NAMES[arg] ?? arg).filter(Boolean).join(' ');
+  return `${ACTION_NAMES[command.action] || command.action}${args ? ' ' + args : ''}`;
+}
+
+function buttonsGrid(rows, machine) {
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  for (const row of rows || []) {
+    for (const cell of row) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = cell.label;
+      button.disabled = !machine.online;
+      if (/^(▶|⏹)/.test(cell.label)) button.className = 'primary';
+      button.addEventListener('click', () => ask(machine, cell));
+      grid.appendChild(button);
+    }
+  }
+  return grid;
+}
+
+function render() {
+  const box = $('machines');
+  box.textContent = '';
+  if (!machines.length) {
+    const empty = document.createElement('div');
+    empty.className = 'card';
+    renderRich(empty, '<b>Chưa có máy nào.</b>\nTrên máy tính: mở tool bằng tài khoản này, vào tab Upload, '
+      + 'tích ô “Điều khiển từ web”. Máy sẽ hiện ở đây sau vài giây.');
+    box.appendChild(empty);
+    return;
+  }
+  for (const machine of machines) {
+    const card = document.createElement('section');
+    card.className = 'card';
+    const title = document.createElement('h2');
+    title.textContent = machine.name || 'Máy';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (machine.online ? 'on' : 'off');
+    badge.textContent = machine.online ? '● Đang mở' : '○ Mất kết nối';
+    title.appendChild(badge);
+    card.appendChild(title);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `Bản ${machine.version || '?'} · liên lạc ${ago(machine.seconds_ago)}`;
+    card.appendChild(meta);
+    const status = document.createElement('div');
+    status.className = 'status';
+    renderRich(status, (machine.status && machine.status.text) || 'Chưa có trạng thái.');
+    card.appendChild(status);
+    if (!machine.online) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = 'Máy đang tắt tool, mất mạng hoặc đã bỏ tích “Điều khiển từ web”; nút bấm tạm khóa.';
+      card.appendChild(hint);
+    }
+    card.appendChild(buttonsGrid((machine.status && machine.status.buttons) || [], machine));
+    card.appendChild(historyBox(machine));
+    if (!machine.online) {
+      const forget = document.createElement('button');
+      forget.type = 'button';
+      forget.className = 'link';
+      forget.textContent = 'Xóa máy này khỏi danh sách';
+      forget.addEventListener('click', () => ask(machine, {action: '__forget', args: [], label: 'Xóa máy',
+        confirm: `Xóa <b>${escapeHtml(machine.name)}</b> khỏi danh sách? Máy sẽ hiện lại nếu tích “Điều khiển từ web”.`}));
+      card.appendChild(forget);
+    }
+    box.appendChild(card);
+  }
+}
+
+function escapeHtml(text) {
+  return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function historyBox(machine) {
+  const wrap = document.createElement('div');
+  wrap.className = 'history';
+  const commands = history[machine.machine_id] || [];
+  if (!commands.length) {
+    wrap.classList.add('hidden');
+    return wrap;
+  }
+  for (const command of commands.slice(0, 5)) {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const head = document.createElement('div');
+    head.className = 'head';
+    const name = document.createElement('b');
+    name.textContent = commandName(command);
+    const state = document.createElement('span');
+    state.className = 'state-' + command.state;
+    state.textContent = `${STATE_NAMES[command.state] || command.state} · ${timeOf(command.created_at)}`;
+    head.append(name, state);
+    item.appendChild(head);
+    if (command.result && command.result.text) {
+      const body = document.createElement('div');
+      body.className = 'body';
+      renderRich(body, command.result.text);
+      item.appendChild(body);
+      if (command.result.buttons && command.result.buttons.length) {
+        item.appendChild(buttonsGrid(command.result.buttons, machine));
+      }
+    }
+    if (command.has_photo) {
+      const show = document.createElement('button');
+      show.type = 'button';
+      show.textContent = '🖼 Xem ảnh màn hình';
+      show.addEventListener('click', async () => {
+        show.disabled = true;
+        try {
+          const data = await rpc('remote_get_photo', {p_command: command.id});
+          if (!data) { toast('Ảnh đã hết hạn (giữ 1 giờ).'); return; }
+          const img = document.createElement('img');
+          img.alt = 'Màn hình tool';
+          img.src = 'data:image/jpeg;base64,' + data;
+          show.replaceWith(img);
+        } catch (err) {
+          toast(err.message);
+          show.disabled = false;
+        }
+      });
+      item.appendChild(show);
+    }
+    wrap.appendChild(item);
+  }
+  return wrap;
+}
+
+// ---------------------------------------------------------------- actions
+let pendingAsk = null;
+
+function ask(machine, cell) {
+  if (!cell.confirm) { send(machine, cell); return; }
+  pendingAsk = {machine, cell};
+  renderRich($('modal-q'), cell.confirm);
+  $('modal').classList.add('show');
+}
+
+function closeAsk() {
+  $('modal').classList.remove('show');
+  pendingAsk = null;
+}
+
+async function send(machine, cell) {
+  try {
+    if (cell.action === '__forget') {
+      await rpc('remote_forget_machine', {p_machine: machine.machine_id});
+      toast('Đã xóa máy khỏi danh sách.');
+    } else {
+      await rpc('remote_send', {p_machine: machine.machine_id, p_action: cell.action, p_args: cell.args || []});
+      toast(`Đã gửi: ${cell.label}. Máy nhận lệnh trong vài giây.`);
+      watchMachine(machine.machine_id);
+    }
+    await poll();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+// After a command, read that machine's history every 2 s for a while.
+function watchMachine(machineId) {
+  let left = 40;
+  const step = async () => {
+    left -= 1;
+    try {
+      history[machineId] = await rpc('remote_list_commands', {p_machine: machineId, p_limit: 5});
+      render();
+    } catch (err) { /* the next poll shows the error */ }
+    const open = (history[machineId] || []).some((c) => c.state === 'pending' || c.state === 'running');
+    if (open && left > 0) setTimeout(step, 2000);
+  };
+  setTimeout(step, 1500);
+}
+
+async function poll() {
+  if (!session || busy || document.hidden) return;
+  busy = true;
+  try {
+    machines = await rpc('remote_list_machines');
+    await Promise.all(machines.map(async (machine) => {
+      history[machine.machine_id] = await rpc('remote_list_commands', {p_machine: machine.machine_id, p_limit: 5});
+    }));
+    $('notice').classList.add('hidden');
+    render();
+  } catch (err) {
+    if (err.sessionExpired) { await logout(); $('login-error').textContent = err.message; return; }
+    const notice = $('notice');
+    notice.classList.remove('hidden');
+    notice.textContent = '⚠️ ' + err.message;
+  } finally {
+    busy = false;
+  }
+}
+
+function showLogin() {
+  $('login').classList.remove('hidden');
+  $('app').classList.add('hidden');
+  $('logout').classList.add('hidden');
+  $('who').textContent = '';
+}
+
+function showApp() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('logout').classList.remove('hidden');
+  $('who').textContent = session.email || '';
+  poll();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(poll, POLL_MS);
+}
+
+async function start() {
+  $('login-form').addEventListener('submit', login);
+  $('logout').addEventListener('click', logout);
+  $('modal-no').addEventListener('click', closeAsk);
+  $('modal-yes').addEventListener('click', () => {
+    const job = pendingAsk;
+    closeAsk();
+    if (job) send(job.machine, job.cell);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && saved.refresh_token) {
+    try {
+      session = {refresh_token: saved.refresh_token, email: saved.email, expires_at: 0};
+      await refresh();
+      showApp();
+      return;
+    } catch (err) {
+      session = null;
+      localStorage.removeItem(STORE);
+    }
+  }
+  showLogin();
+}
+
+start();
+</script>
+</body>
+</html>
